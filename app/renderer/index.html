@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; connect-src 'none'"
+    />
+    <title>Trellis</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app" id="app" data-ready="false">
+      <!-- ---------------------------------------------------- sidebar -->
+      <aside class="sidebar" id="sidebar">
+        <header class="sidebar-top">
+          <div class="vault-block">
+            <span class="vault-label">Vault</span>
+            <button class="vault-name" id="vault-name" title="Change vault">No vault open</button>
+          </div>
+          <button class="icon-button" id="btn-actions" title="Vault actions" aria-label="Vault actions">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="16" cy="10" r="1.6" /></svg>
+          </button>
+        </header>
+
+        <div class="search-field">
+          <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.2" /><path d="M13 13l4 4" /></svg>
+          <input id="search-input" type="search" placeholder="Search notes" autocomplete="off" spellcheck="false" />
+          <kbd id="search-hint">⌘K</kbd>
+        </div>
+
+        <nav class="tabs" id="tabs">
+          <button class="tab is-active" data-tab="notes">Notes</button>
+          <button class="tab" data-tab="tags">Tags</button>
+          <button class="tab" data-tab="skills">Skills</button>
+        </nav>
+
+        <div class="list" id="note-list"></div>
+
+        <footer class="sidebar-bottom">
+          <button class="git-chip" id="git-chip" title="Git sync">
+            <span class="dot" id="git-dot"></span>
+            <span id="git-label">Sync off</span>
+          </button>
+          <button class="text-button" id="btn-new-note">New note</button>
+        </footer>
+      </aside>
+
+      <!-- ---------------------------------------------------- main -->
+      <main class="main">
+        <header class="toolbar">
+          <button class="icon-button sidebar-toggle" id="btn-sidebar" title="Toggle sidebar" aria-label="Toggle sidebar">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+          </button>
+          <div class="doc-head">
+            <button class="doc-title" id="doc-title">Welcome to Trellis</button>
+            <span class="doc-meta" id="doc-meta"></span>
+          </div>
+          <div class="view-toggle" id="view-toggle" role="group" aria-label="View">
+            <button data-view="write" title="Write">Write</button>
+            <button data-view="split" title="Split">Split</button>
+            <button data-view="read" title="Read">Read</button>
+          </div>
+          <button class="icon-button" id="btn-panel" title="Details" aria-label="Details">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M12 4v12" /></svg>
+          </button>
+          <button class="icon-button" id="btn-graph" title="Graph" aria-label="Graph">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="4.5" r="2.2" /><circle cx="4.5" cy="14" r="2.2" /><circle cx="15.5" cy="14" r="2.2" /><path d="M8.5 6.4L5.8 12M11.5 6.4L14.2 12M6.7 14h6.6" /></svg>
+          </button>
+        </header>
+
+        <section class="workspace" id="workspace">
+          <div class="editor-pane">
+            <textarea id="editor" spellcheck="true" placeholder="Start writing…"></textarea>
+            <article class="preview" id="preview"></article>
+          </div>
+
+          <div class="empty-state" id="empty-state">
+            <div class="empty-inner">
+              <div class="mark" aria-hidden="true">
+                <svg viewBox="0 0 48 48"><path d="M10 42V14l14-8 14 8v28" /><path d="M10 20h28M10 30h28M24 6v36" /></svg>
+              </div>
+              <h1>Trellis</h1>
+              <p>A local-first notebook. Your notes are plain Markdown files in a folder you choose — no database, no account, no lock-in.</p>
+              <div class="empty-actions">
+                <button class="primary" id="btn-choose-vault">Choose a vault folder</button>
+                <button class="ghost" id="btn-learn-more">What is a vault?</button>
+              </div>
+              <p class="empty-hint" id="empty-hint"></p>
+            </div>
+          </div>
+
+          <div class="graph-view" id="graph-view" hidden>
+            <canvas id="graph-canvas"></canvas>
+            <div class="graph-bar">
+              <span id="graph-stats"></span>
+              <button class="text-button" id="btn-close-graph">Close</button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- ---------------------------------------------------- panel -->
+      <aside class="panel" id="panel">
+        <section class="panel-section">
+          <h2>Outline</h2>
+          <div id="panel-outline" class="panel-body"></div>
+        </section>
+        <section class="panel-section">
+          <h2>Links out <span class="count" id="out-count"></span></h2>
+          <div id="panel-links" class="panel-body"></div>
+        </section>
+        <section class="panel-section">
+          <h2>Backlinks <span class="count" id="back-count"></span></h2>
+          <div id="panel-backlinks" class="panel-body"></div>
+        </section>
+        <section class="panel-section">
+          <h2>Tags</h2>
+          <div id="panel-tags" class="panel-body"></div>
+        </section>
+      </aside>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <dialog class="dialog" id="dialog">
+      <form method="dialog">
+        <h2 id="dialog-title">Title</h2>
+        <p class="dialog-message" id="dialog-message"></p>
+        <input id="dialog-input" type="text" autocomplete="off" spellcheck="false" />
+        <div class="dialog-actions">
+          <button class="ghost" id="dialog-cancel" type="button">Cancel</button>
+          <button class="primary" id="dialog-ok" type="submit" value="ok">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="menu" id="vault-menu" hidden>
+      <button data-action="open">Open vault…</button>
+      <button data-action="reveal">Reveal in file manager</button>
+      <button data-action="export">Export a Markdown copy…</button>
+      <button data-action="agents">Regenerate AGENTS.md</button>
+      <button data-action="rescan">Rescan folder</button>
+      <div class="menu-sep"></div>
+      <button data-action="sync">Git sync…</button>
+    </div>
+
+    <div class="menu" id="note-menu" hidden>
+      <button data-action="rename">Rename note…</button>
+      <button data-action="duplicate">Duplicate</button>
+      <div class="menu-sep"></div>
+      <button data-action="delete" class="danger">Move to trash</button>
+    </div>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

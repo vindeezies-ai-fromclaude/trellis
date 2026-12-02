@@ -1,0 +1,60 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  package:
+    name: package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check syntax (main process)
+        run: |
+          for file in app/main.js app/vault.js app/git.js app/preload.js; do
+            node --check "$file"
+          done
+
+      - name: Check syntax (renderer modules)
+        run: |
+          node --check scripts/make-icon.mjs
+          for file in app/renderer/app.js app/renderer/markdown.js app/renderer/graph.js; do
+            temp="${file%.js}.check.mjs"
+            cp "$file" "$temp"
+            node --check "$temp"
+            rm "$temp"
+          done
+
+      - name: Package
+        run: npm run dist
+        env:
+          # Unsigned builds: no Apple developer certificate is required.
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: trellis-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.deb

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Trellis">
+  <title>Trellis</title>
+  <defs>
+    <linearGradient id="leaf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#33684a" />
+      <stop offset="1" stop-color="#1a3a28" />
+    </linearGradient>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="224" fill="url(#leaf)" />
+  <g fill="none" stroke="#f4efe2" stroke-width="58" stroke-linecap="round">
+    <path d="M344 344V680" />
+    <path d="M680 344V680" />
+    <path d="M344 344H680" />
+    <path d="M344 512H680" />
+    <path d="M344 680H680" />
+  </g>
+  <circle cx="512" cy="512" r="82" fill="#e0a851" />
+</svg>

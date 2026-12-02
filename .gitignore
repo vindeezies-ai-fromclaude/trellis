@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+.env
+.env.*
+
+# Generated from build/icon.svg by scripts/make-icon.mjs
+build/icon.png
+build/*.icns
+build/*.ico
