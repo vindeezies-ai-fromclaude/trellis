@@ -4,7 +4,10 @@
   "version": "0.1.0",
   "description": "A local-first Markdown knowledge base for macOS and Linux, with built-in skills that AI agents can read.",
   "license": "MIT",
-  "author": "Trellis contributors",
+  "author": {
+    "name": "Trellis contributors",
+    "email": "trellis@users.noreply.github.com"
+  },
   "main": "app/main.js",
   "type": "commonjs",
   "private": true,
@@ -46,7 +49,8 @@
         "deb"
       ],
       "icon": "build/icon.png",
-      "category": "Office"
+      "category": "Office",
+      "maintainer": "Trellis contributors <trellis@users.noreply.github.com>"
     }
   }
 }

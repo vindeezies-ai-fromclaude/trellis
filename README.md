@@ -47,14 +47,14 @@ Download the artifact for your platform from the latest workflow run, or build
 it yourself:
 
 ```bash
-git clone https://github.com/you/trellis.git
+git clone https://github.com/vindeezies-ai-fromclaude/trellis.git
 cd trellis
 npm install
 npm start          # run it
 npm run dist       # package for the current platform
 ```
 
-Requires Node 20 or newer. `git` is only needed for sync.
+Requires Node 22 or newer. `git` is only needed for sync.
 
 ## The vault format
 
