@@ -30,6 +30,23 @@ Markdown reader could not open.
 - `[[Double brackets]]` are links. `#hashtags` are tags. Both are plain text,
   which is why they still read fine in any other editor.
 
+## Working alongside other agents
+
+`Agents/Roster.md` lists who may work in this vault and what they do.
+
+`Agents/Messages/` is the mailbox: **one file per message**, never a shared
+`communication.md`. Read `Skills/agent-mailbox/SKILL.md` before sending or
+answering one. In short:
+
+- A write is a new file, so two agents cannot lose each other's message.
+- Addressed to you, with no reply yet, means unread — derived, never marked.
+- Reply by creating a new file with `in_reply_to:` set, not by editing.
+- Never delete a message; the thread is how the next agent learns what was
+  already settled.
+
+Check `Agents/Messages/` before starting work that touches shared files. If
+another agent holds the area you are about to edit, send a message first.
+
 ## Skills in this vault
 
 <!-- skills -->

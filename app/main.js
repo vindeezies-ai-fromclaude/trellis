@@ -85,6 +85,13 @@ function payload() {
 async function openVault(root) {
   await vault.seedVault(root, TEMPLATES_DIR);
   currentIndex = await vault.buildIndex(root);
+  // A fresh vault ships with the template — with an empty skills list. Fill it
+  // in from what actually landed in the folder.
+  try {
+    await generateAgentsFile(root, currentIndex);
+  } catch {
+    // A read-only vault still opens; the entry point is simply stale.
+  }
   settings.vaultPath = root;
   settings.recent = [root, ...settings.recent.filter((p) => p !== root)].slice(0, 8);
   saveSettings();
@@ -136,10 +143,12 @@ function watchVault(root) {
 
 // ---------------------------------------------------------------- agents file
 
-async function generateAgentsFile(root) {
-  const skills = currentIndex
-    ? currentIndex.notes.filter((note) => note.isSkill)
-    : [];
+// Rebuilt from the vault's own files. Called by the menu item and on every
+// vault open, so the entry point an agent reads never claims a skill that
+// moved and never misses one that was added.
+async function generateAgentsFile(root, index) {
+  const found = index || currentIndex;
+  const skills = found ? found.notes.filter((note) => note.isSkill && !note.isMessage) : [];
   const list = skills.length
     ? skills
         .map((note) => {
@@ -163,6 +172,20 @@ async function generateAgentsFile(root) {
     : `${template}\n\n## Skills in this vault\n\n${list}\n`;
 
   const target = vault.resolveInside(root, 'AGENTS.md');
+
+  // Never clobber an AGENTS.md the user has edited by hand: only refresh one
+  // that still looks like the generated file.
+  try {
+    const existing = await fsp.readFile(target, 'utf8');
+    const untouched =
+      existing.includes('<!-- skills -->') ||
+      /^## Skills in this vault$/m.test(existing) ||
+      existing === template;
+    if (!untouched) return 'AGENTS.md';
+  } catch {
+    // Missing: write it.
+  }
+
   await fsp.writeFile(target, generated, 'utf8');
   return 'AGENTS.md';
 }

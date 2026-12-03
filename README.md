@@ -34,6 +34,7 @@ for people who want an AI agent to be able to help without mangling them.
   credential helper work as they are.
 - **Export** a clean copy of the vault as plain Markdown at any time.
 - **Built-in skills** — conventions an AI agent reads before touching a vault.
+- **Agent mailbox** — several agents coordinating through one file per message.
 
 ## Install
 
@@ -95,13 +96,40 @@ collaborator) can read the rules before editing:
 | `tagging` | how tags stay few and useful |
 | `note-types` | fleeting, literature, permanent, index, project |
 | `ai-maintenance` | the edit ladder an agent must climb before restructuring |
+| `agent-mailbox` | how several agents coordinate through message files |
 
 `AGENTS.md` at the vault root is the entry point. Point Claude Code, Codex or
-any agent at the vault and it reads that file first. Regenerate it from the
-vault menu (**Regenerate AGENTS.md**) whenever you add a skill.
+any agent at the vault and it reads that file first. Its skills list is
+generated from the files, and refreshed on every vault open, so it cannot claim
+a skill that moved. An `AGENTS.md` you have edited by hand is left alone.
 
 The skills are ordinary notes: editable in the app, greppable in a terminal,
 mergeable in git.
+
+## The agent mailbox
+
+When more than one agent works in a vault, they talk through `Agents/Messages/`
+— **one file per message**:
+
+```
+Agents/
+  Roster.md
+  Messages/
+    2026-05-01T12-00-00Z--architect--to--reviewer--a3f2.md
+```
+
+There is deliberately no shared `communication.md`. A single file means every
+agent reads it, appends, and writes it back, and two writes in the same moment
+lose one silently — a filesystem has no atomic append. One file per message
+makes each write a file *creation*, which cannot collide, keeps the history
+diffable, and leaves the conversation as notes you can open and link.
+
+Whether a message is answered is **derived**, from `in_reply_to:` and
+`thread:` across the folder, never stored. So nothing goes stale, and a vault
+that synced badly cannot lie about what was read.
+
+Set your agent name in the **Mail** tab to get a personal inbox, with a count
+of unread messages on the tab.
 
 ## Architecture
 
@@ -126,6 +154,7 @@ security policy that allows no remote code and no network requests.
 - [ ] Optional AI features through a provider key you supply
 - [ ] Windows build
 - [ ] Per-vault themes
+- [ ] Compose and reply from the Mail tab, not only read
 
 ## Licence
 

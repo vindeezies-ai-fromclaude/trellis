@@ -222,6 +222,11 @@ function parseNote(rel, raw, stat) {
     aliases: asList(data.aliases),
     created: typeof data.created === 'string' ? data.created : '',
     updated: typeof data.updated === 'string' ? data.updated : '',
+    from: typeof data.from === 'string' ? data.from : '',
+    to: typeof data.to === 'string' ? data.to : '',
+    thread: typeof data.thread === 'string' ? data.thread : '',
+    inReplyTo: typeof data.in_reply_to === 'string' ? data.in_reply_to : '',
+    sent: typeof data.sent === 'string' ? data.sent : '',
     mtime: stat ? stat.mtimeMs : 0,
     size: stat ? stat.size : raw.length,
     headings,
@@ -231,6 +236,7 @@ function parseNote(rel, raw, stat) {
     linksOut: [],
     backlinks: [],
     isSkill: /^skills\//i.test(rel),
+    isMessage: /^agents\/messages\//i.test(rel),
   };
 }
 
@@ -310,6 +316,12 @@ function toClientIndex(index) {
       linksOut: note.linksOut,
       backlinks: note.backlinks,
       isSkill: note.isSkill,
+      isMessage: note.isMessage,
+      from: note.from,
+      to: note.to,
+      thread: note.thread,
+      inReplyTo: note.inReplyTo,
+      sent: note.sent,
     })),
   };
 }
@@ -506,14 +518,30 @@ async function seedVault(root, templatesDir) {
     await fsp.cp(path.join(templatesDir, 'Skills'), skills, { recursive: true });
   }
 
-  const agents = path.join(root, 'AGENTS.md');
-  if (!(await exists(agents))) {
-    const template = path.join(templatesDir, 'AGENTS.md');
-    if (await exists(template)) await fsp.copyFile(template, agents);
+  const agents = path.join(root, 'Agents');
+  if (!(await exists(agents)) && (await exists(path.join(templatesDir, 'Agents')))) {
+    await fsp.cp(path.join(templatesDir, 'Agents'), agents, { recursive: true });
+  }
+  // git does not track empty directories, so the mailbox folder is created on
+  // demand rather than shipped: an agent writing the first message makes it.
+  if (await exists(agents)) {
+    await fsp.mkdir(path.join(agents, 'Messages'), { recursive: true });
   }
 
+  const agentsFile = path.join(root, 'AGENTS.md');
+  if (!(await exists(agentsFile))) {
+    const template = path.join(templatesDir, 'AGENTS.md');
+    if (await exists(template)) await fsp.copyFile(template, agentsFile);
+  }
+
+  // The welcome note is only seeded into a vault with no notes of the user's
+  // own. Skills and the agent roster are scaffolding, not notes.
   const notes = await walkMarkdown(root);
-  if (!notes.some((rel) => !rel.toLowerCase().startsWith('skills/'))) {
+  const userNotes = notes.filter((rel) => {
+    const lower = rel.toLowerCase();
+    return !lower.startsWith('skills/') && !lower.startsWith('agents/');
+  });
+  if (!userNotes.length) {
     const welcome = path.join(templatesDir, 'Welcome.md');
     if (await exists(welcome)) {
       await fsp.copyFile(welcome, path.join(root, 'Welcome.md'));

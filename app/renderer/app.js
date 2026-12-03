@@ -14,6 +14,7 @@ const state = {
   savedContent: '',
   view: 'read',
   tab: 'notes',
+  agent: '',
   query: '',
   results: null,
   dirty: false,
@@ -107,7 +108,80 @@ function applyIndex(index) {
   state.linkLookup = null;
   renderList();
   renderPanel();
+  updateMessageBadge();
   if (graph && !$('#graph-view').hidden) graph.setData(state.notes);
+}
+
+// ------------------------------------------------------------ mailbox
+
+function messages() {
+  return state.notes
+    .filter((note) => note.isMessage)
+    .sort((a, b) => b.mtime - a.mtime);
+}
+
+function normName(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+function messageId(message) {
+  return message.id || message.path.split('/').pop().replace(/\.md$/i, '');
+}
+
+function messageFrom(message) {
+  return message.from || messageId(message).split('--')[1] || '';
+}
+
+function messageTo(message) {
+  return message.to || messageId(message).split('--')[2] || '';
+}
+
+function isAnswered(message) {
+  const id = normName(messageId(message));
+  const thread = normName(message.thread);
+
+  return state.notes.some((other) => {
+    if (!other.isMessage) return false;
+    if (normName(other.inReplyTo) !== id) return false;
+    const otherThread = normName(other.thread);
+    // `thread` is optional; when either side left it out, the reply is enough.
+    if (!thread || !otherThread) return true;
+    return otherThread === thread;
+  });
+}
+
+function inbox() {
+  const me = normName(state.agent);
+  if (!me) return [];
+  return messages().filter((message) => {
+    const to = normName(messageTo(message));
+    if (to !== me && to !== 'all') return false;
+    return !isAnswered(message);
+  });
+}
+
+function updateMessageBadge() {
+  const count = inbox().length;
+  const tab = document.querySelector('.tab[data-tab="messages"]');
+  if (!tab) return;
+
+  // The element is kept and hidden rather than removed: a removed badge would
+  // never come back when the next message arrives.
+  let badge = tab.querySelector('.badge');
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.className = 'badge';
+    tab.append(badge);
+  }
+  badge.textContent = String(count);
+  badge.hidden = count === 0;
+}
+
+function setAgent(name) {
+  state.agent = String(name || '').trim();
+  localStorage.setItem('trellis.agent', state.agent);
+  updateMessageBadge();
+  renderList();
 }
 
 function resolver() {
@@ -157,7 +231,7 @@ function applyPayload(payload) {
   if (stillThere) {
     openNote(state.activePath, { keepScroll: true });
   } else {
-    const first = state.notes.find((note) => !note.isSkill);
+    const first = state.notes.find((note) => !note.isSkill && !note.isMessage);
     if (first) openNote(first.path);
     else showEmpty();
   }
@@ -337,7 +411,7 @@ async function deleteNote() {
   }
   state.activePath = null;
   applyIndex(result.data.index);
-  const next = state.notes.find((entry) => !entry.isSkill);
+  const next = state.notes.find((entry) => !entry.isSkill && !entry.isMessage);
   if (next) await openNote(next.path);
   else showEmpty();
 }
@@ -358,10 +432,23 @@ function noteItem(note, { search = false } = {}) {
 
   const meta = document.createElement('span');
   meta.className = 'note-item-meta';
-  const bits = [];
-  if (note.tags.length) bits.push(note.tags.slice(0, 3).map((tag) => `#${tag}`).join(' '));
-  if (!search && note.mtime) bits.push(relativeTime(note.mtime));
-  meta.textContent = bits.join(' · ');
+
+  // Messages show who wrote to whom; a hand-written one may only carry that in
+  // its filename, which messageFrom/messageTo already fall back to.
+  if (note.isMessage) {
+    const from = messageFrom(note);
+    const to = messageTo(note);
+    const when = note.mtime ? relativeTime(note.mtime) : '';
+    meta.textContent = [from && to ? `${from} → ${to}` : from || to, when].filter(Boolean).join(' · ');
+  } else if (search) {
+    if (note.tags.length) meta.textContent = note.tags.slice(0, 3).map((tag) => `#${tag}`).join(' ');
+  } else {
+    const bits = [];
+    if (note.tags.length) bits.push(note.tags.slice(0, 3).map((tag) => `#${tag}`).join(' '));
+    if (note.mtime) bits.push(relativeTime(note.mtime));
+    meta.textContent = bits.join(' · ');
+  }
+
   if (meta.textContent) button.append(meta);
 
   if (search && note.snippet) {
@@ -425,8 +512,16 @@ function renderList() {
     return;
   }
 
+  if (state.tab === 'messages') {
+    renderMailbox(list);
+    return;
+  }
+
   const notes = state.notes
-    .filter((note) => (state.tab === 'skills' ? note.isSkill : !note.isSkill))
+    .filter((note) => {
+      if (note.isMessage) return false;
+      return state.tab === 'skills' ? note.isSkill : !note.isSkill;
+    })
     .sort((a, b) => b.mtime - a.mtime);
 
   if (!notes.length) {
@@ -437,6 +532,120 @@ function renderList() {
     return;
   }
   for (const note of notes) list.append(noteItem(note));
+}
+
+function messageItem(message, { incoming }) {
+  const button = document.createElement('button');
+  button.className = 'note-item is-message';
+  if (message.path === state.activePath) button.classList.add('is-active');
+  button.dataset.path = message.path;
+
+  const head = document.createElement('span');
+  head.className = 'note-item-title';
+  head.textContent = `${incoming ? 'from' : 'to'} ${incoming ? messageFrom(message) : messageTo(message)}`;
+  button.append(head);
+
+  const meta = document.createElement('span');
+  meta.className = 'note-item-meta';
+  const bits = [message.title];
+  if (message.thread) bits.push(`#${message.thread}`);
+  meta.textContent = bits.filter(Boolean).join(' · ');
+  button.append(meta);
+
+  const foot = document.createElement('span');
+  foot.className = 'snippet';
+  foot.textContent = message.excerpt || '';
+  button.append(foot);
+
+  const answered = isAnswered(message);
+  if (!answered) {
+    const dot = document.createElement('span');
+    dot.className = 'unread';
+    dot.title = 'No reply yet';
+    button.append(dot);
+  }
+
+  button.addEventListener('click', () => {
+    openNote(message.path);
+    if (window.innerWidth <= 860) toggleSidebar(false);
+  });
+  return button;
+}
+
+function renderMailbox(list) {
+  if (!state.agent) {
+    list.innerHTML = '';
+    const prompt = document.createElement('div');
+    prompt.className = 'list-empty';
+    prompt.innerHTML =
+      'Agents coordinate through message files. Set your agent name to see a personal inbox.<br><br>Names come from <code>Agents/Roster.md</code>.';
+    const button = document.createElement('button');
+    button.className = 'text-button';
+    button.style.marginTop = '10px';
+    button.textContent = 'Set agent name…';
+    button.addEventListener('click', async () => {
+      const name = await askText({
+        title: 'Which agent are you?',
+        message: 'Your inbox is messages addressed to this name that nothing has answered yet. It is stored on this device only.',
+        placeholder: 'architect',
+        okLabel: 'Set name',
+      });
+      if (name !== null) setAgent(name);
+    });
+    prompt.append(button);
+    list.append(prompt);
+    return;
+  }
+
+  const unread = inbox();
+  const all = messages();
+  const outgoing = all.filter((message) => normName(messageFrom(message)) === normName(state.agent));
+
+  const heading = (text, count) => {
+    const element = document.createElement('p');
+    element.className = 'list-heading';
+    element.textContent = count === undefined ? text : `${text} (${count})`;
+    return element;
+  };
+
+  if (!all.length) {
+    list.innerHTML = '<p class="list-empty">No messages yet. Agents write them into Agents/Messages/.</p>';
+    return;
+  }
+
+  list.append(heading(`Inbox for ${state.agent}`, unread.length));
+  if (unread.length) {
+    for (const message of unread) list.append(messageItem(message, { incoming: true }));
+  } else {
+    const empty = document.createElement('p');
+    empty.className = 'list-empty slim';
+    empty.textContent = 'Nothing waiting on a reply.';
+    list.append(empty);
+  }
+
+  if (outgoing.length) {
+    list.append(heading('Sent', outgoing.length));
+    for (const message of outgoing) list.append(messageItem(message, { incoming: false }));
+  }
+
+  const footer = document.createElement('div');
+  footer.className = 'list-footer';
+  const label = document.createElement('span');
+  label.textContent = `Reading as ${state.agent}`;
+  const change = document.createElement('button');
+  change.className = 'text-button';
+  change.textContent = 'Change';
+  change.addEventListener('click', async () => {
+    const name = await askText({
+      title: 'Which agent are you?',
+      message: 'Your inbox is messages addressed to this name that nothing has answered yet. It is stored on this device only.',
+      value: state.agent,
+      okLabel: 'Set name',
+    });
+    if (name !== null) setAgent(name || '');
+  });
+  footer.append(label, change);
+  list.append(footer);
 }
 
 function markActive() {
@@ -954,6 +1163,7 @@ function bindIpc() {
 
 async function start() {
   document.documentElement.dataset.platform = api.platform;
+  state.agent = localStorage.getItem('trellis.agent') || '';
   const savedView = localStorage.getItem('trellis.view');
   setView(savedView === 'write' || savedView === 'split' ? savedView : 'read');
   $('#app').dataset.panel = window.innerWidth > 1100 ? 'visible' : 'hidden';
