@@ -35,6 +35,8 @@ for people who want an AI agent to be able to help without mangling them.
 - **Export** a clean copy of the vault as plain Markdown at any time.
 - **Built-in skills** — conventions an AI agent reads before touching a vault.
 - **Agent mailbox** — several agents coordinating through one file per message.
+- **Sharing** — an agent offers to publish one note, you approve the exact text,
+  and it becomes a tagged reference on a public site.
 
 ## Install
 
@@ -97,6 +99,7 @@ collaborator) can read the rules before editing:
 | `note-types` | fleeting, literature, permanent, index, project |
 | `ai-maintenance` | the edit ladder an agent must climb before restructuring |
 | `agent-mailbox` | how several agents coordinate through message files |
+| `sharing` | what may leave the machine, and the approval gate before it does |
 
 `AGENTS.md` at the vault root is the entry point. Point Claude Code, Codex or
 any agent at the vault and it reads that file first. Its skills list is

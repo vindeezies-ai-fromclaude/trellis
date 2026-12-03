@@ -32,15 +32,21 @@ jobs:
             node --check "$file"
           done
 
-      - name: Check syntax (renderer modules)
+      - name: Check syntax (renderer and site)
         run: |
           node --check scripts/make-icon.mjs
+          node --check site/scripts/build.mjs
+          node --check site/assets/search.js
+          node --check app/templates/Agents/Tools/share.mjs
           for file in app/renderer/app.js app/renderer/markdown.js app/renderer/graph.js; do
             temp="${file%.js}.check.mjs"
             cp "$file" "$temp"
             node --check "$temp"
             rm "$temp"
           done
+
+      - name: Build the share site (fixtures)
+        run: node site/scripts/build.mjs
 
       - name: Package
         run: npm run dist

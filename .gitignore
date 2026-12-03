@@ -9,3 +9,6 @@ dist/
 build/icon.png
 build/*.icns
 build/*.ico
+
+# Built share site
+site/dist/

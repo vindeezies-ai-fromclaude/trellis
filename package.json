@@ -16,7 +16,9 @@
     "icon": "node scripts/make-icon.mjs",
     "dist": "node scripts/make-icon.mjs && electron-builder --publish never",
     "dist:linux": "node scripts/make-icon.mjs && electron-builder --linux --publish never",
-    "dist:mac": "node scripts/make-icon.mjs && electron-builder --mac --publish never"
+    "dist:mac": "node scripts/make-icon.mjs && electron-builder --mac --publish never",
+    "site": "node site/scripts/build.mjs",
+    "site:live": "node site/scripts/build.mjs --live"
   },
   "devDependencies": {
     "electron": "^33.2.0",
