@@ -48,16 +48,27 @@ plain text so a link to a *private* note cannot leak that note's title.
 ## Running it
 
 ```bash
-node site/scripts/build.mjs          # from the fixtures, no network
-node site/scripts/build.mjs --live   # discover repositories via the GitHub API
+node site/scripts/build.mjs             # fixtures, no network — for local work
+node site/scripts/build.mjs --live      # discover repositories via the GitHub API
+node site/scripts/build.mjs --fixtures  # force fixtures
 ```
 
-Both write `site/dist/`. With no `GITHUB_TOKEN` the live build still works at a
-lower rate limit. Fixtures are used when discovery returns nothing, so the site
-can be built, reviewed and deployed before anyone has published a note.
+All three write `site/dist/`.
+
+The distinction matters more than it looks. A `--live` build that finds nothing
+**fails**; it never silently falls back to the samples, because deploying them
+would present fixture notes as if someone had published them. Fixtures are for
+local work and for CI smoke tests only.
+
+`SITE_BASE` prefixes every URL. A project site on GitHub Pages lives under
+`/trellis`, not at the domain root, so hard-coded `/style.css` and `/s/...`
+would 404 there. The Pages workflow passes `steps.pages.outputs.base_path`;
+leave it empty for a user/org site at a domain root.
 
 Deployment is GitHub Pages via `.github/workflows/pages.yml`, rebuilt hourly so
-new shares appear without anyone pressing anything.
+new shares appear without anyone pressing anything. The workflow runs
+`configure-pages` before the build, so a repository with Pages switched off
+fails at that step with a clear message instead of deploying a blank site.
 
 ## Layout
 

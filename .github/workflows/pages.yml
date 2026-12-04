@@ -31,14 +31,17 @@ jobs:
         with:
           node-version: 22
 
+      # Runs first: it also fails clearly when Pages has not been enabled, and
+      # its base_path is what a project site is served under.
+      - uses: actions/configure-pages@v5
+        id: pages
+
       - name: Build the site
         run: node site/scripts/build.mjs --live
         env:
-          # Raises the GitHub API rate limit for discovery. Without it the build
-          # still runs, from fixtures.
+          # Raises the GitHub API rate limit for discovery.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: actions/configure-pages@v5
+          SITE_BASE: ${{ steps.pages.outputs.base_path }}
 
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -46,7 +46,7 @@ jobs:
           done
 
       - name: Build the share site (fixtures)
-        run: node site/scripts/build.mjs
+        run: node site/scripts/build.mjs --fixtures
 
       - name: Package
         run: npm run dist

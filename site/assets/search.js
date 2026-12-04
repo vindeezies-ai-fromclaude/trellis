@@ -7,12 +7,16 @@
 const input = document.getElementById('search');
 const grid = document.querySelector('.grid');
 
+// A project site on GitHub Pages is served from a subpath, so nothing here may
+// assume the domain root. The builder writes the prefix onto <html>.
+const BASE = (document.documentElement.dataset.base || '').replace(/\/+$/, '');
+
 if (input && grid) {
   let indexPromise = null;
 
   const load = () => {
     if (!indexPromise) {
-      indexPromise = fetch('/search-index.json')
+      indexPromise = fetch(`${BASE}/search-index.json`)
         .then((response) => (response.ok ? response.json() : []))
         .catch(() => []);
     }
@@ -53,7 +57,7 @@ if (input && grid) {
   };
 
   const card = (entry) => {
-    const href = `/s/${encodeURIComponent(entry.id)}/`;
+    const href = `${BASE}/s/${encodeURIComponent(entry.id)}/`;
     const tags = entry.tags
       .slice(0, 4)
       .map((tag) => `<span class="chip">#${tag}</span>`)

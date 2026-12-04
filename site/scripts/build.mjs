@@ -23,6 +23,12 @@ const TOKEN = process.env.GITHUB_TOKEN || '';
 const TOPIC = process.env.TRELLIS_TOPIC || 'trellis-share';
 const USER_AGENT = 'trellis-site-builder';
 
+// A project site on GitHub Pages is served from a subpath (/trellis), not from
+// the domain root. Every link is built from this so the site works in both
+// places: "" for a user site, "/trellis" for a project site.
+const BASE = (process.env.SITE_BASE || '').replace(/\/+$/, '');
+const url = (path) => `${BASE}/${String(path).replace(/^\/+/, '')}`;
+
 // ---------------------------------------------------------------- markdown
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -99,7 +105,7 @@ function inline(text) {
     .replace(/~~([^\n]+?)~~/g, '<del>$1</del>');
   html = html.replace(/(^|[\s(])#([\p{L}_][\p{L}\p{N}_/-]*)/gu, (_m, lead, tag) => {
     const slug = slugify(tag);
-    return `${lead}<a class="tag" href="/t/${slug}/">#${tag}</a>`;
+    return `${lead}<a class="tag" href="${url(`t/${slug}/`)}">#${tag}</a>`;
   });
 
   return html.replace(/\u0000C(\d+)\u0000/g, (_m, i) => `<code>${codes[Number(i)]}</code>`);
@@ -312,19 +318,19 @@ function normalise(entry) {
 
 // ---------------------------------------------------------------- templates
 
-const LAYOUT = ({ title, description, body, root, search = true }) => `<!doctype html>
-<html lang="en">
+const LAYOUT = ({ title, description, body, search = true }) => `<!doctype html>
+<html lang="en" data-base="${BASE}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
-<link rel="stylesheet" href="${root}style.css">
-<link rel="icon" href="${root}icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="${url('style.css')}">
+<link rel="icon" href="${url('icon.svg')}" type="image/svg+xml">
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="${root}">
+  <a class="brand" href="${url('')}">
     <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 40V16h8v24M28 40V16h8v24M12 22h24M12 30h24"/></svg>
     <span>Trellis shares</span>
   </a>
@@ -334,12 +340,12 @@ const LAYOUT = ({ title, description, body, root, search = true }) => `<!doctype
 <footer class="foot">
   <p>Shared from local notebooks with <a href="https://github.com/vindeezies-ai-fromclaude/trellis">Trellis</a>. Every share is a Markdown file in its author's repository, published only after they approved that exact text.</p>
 </footer>
-<script src="${root}search.js" defer></script>
+<script src="${url('search.js')}" defer></script>
 </body>
 </html>`;
 
 function shareCard(share) {
-  return `<a class="card" href="/s/${share.id}/">
+  return `<a class="card" href="${url(`s/${share.id}/`)}">
   <h2>${escapeHtml(share.title)}</h2>
   <p>${escapeHtml(share.excerpt || share.body.slice(0, 160).replace(/\s+/g, ' '))}</p>
   <div class="meta">
@@ -362,20 +368,36 @@ function copy(from, to) {
 }
 
 async function build() {
-  const useLive = process.argv.includes('--live') || TOKEN;
+  const forceFixtures = process.argv.includes('--fixtures');
+  const wantLive = !forceFixtures && (process.argv.includes('--live') || Boolean(TOKEN));
 
   let entries = [];
   let mode = 'fixtures';
 
-  if (useLive) {
+  if (wantLive) {
     try {
       entries = await collectLive();
       mode = 'live';
     } catch (error) {
-      console.warn(`Live discovery failed (${error.message}); falling back to fixtures.`);
+      // Never fall back to fixtures in a live build: the samples would deploy
+      // as though somebody had published them.
+      console.error(`Discovery failed: ${error.message}`);
+      process.exit(1);
+    }
+    if (!entries.length) {
+      console.error(
+        `No repositories carry the "${TOPIC}" topic yet. Nothing to deploy. ` +
+          'Publish a note with Agents/Tools/share.mjs, or run with --fixtures for a preview.'
+      );
+      process.exit(1);
+    }
+  } else {
+    entries = collectFixtures();
+    if (!entries.length) {
+      console.error('No fixtures to build from and no live data requested.');
+      process.exit(1);
     }
   }
-  if (!entries.length) entries = collectFixtures();
 
   const shares = entries.map(normalise).sort((a, b) => b.published.localeCompare(a.published));
 
@@ -404,14 +426,13 @@ async function build() {
   copy(join(ROOT, 'assets', 'style.css'), 'style.css');
   copy(join(ROOT, 'assets', 'search.js'), 'search.js');
   copy(join(ROOT, 'assets', 'icon.svg'), 'icon.svg');
-  write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: /sitemap.xml\n`);
+  write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${url('sitemap.xml')}\n`);
 
   write(
     'index.html',
     LAYOUT({
       title: 'Trellis shares — references by tag',
       description: 'Public references shared from local notebooks, indexed by tag.',
-      root: '/',
       body: `
 <section class="lede">
   <h1>References people chose to share</h1>
@@ -421,7 +442,7 @@ async function build() {
   <h2 class="section-head">Tags</h2>
   <div class="tags">${[...byTag.entries()]
     .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
-    .map(([tag, list]) => `<a class="chip big" href="/t/${slugify(tag)}/">#${escapeHtml(tag)} <span>${list.length}</span></a>`)
+    .map(([tag, list]) => `<a class="chip big" href="${url(`t/${slugify(tag)}/`)}">#${escapeHtml(tag)} <span>${list.length}</span></a>`)
     .join('')}</div>
 </section>
 <section>
@@ -448,9 +469,8 @@ async function build() {
       LAYOUT({
         title: `#${tag} — Trellis shares`,
         description: `${list.length} shared references tagged #${tag}.`,
-        root: '/',
         body: `
-<a class="back" href="/">All tags</a>
+<a class="back" href="${url('')}">All tags</a>
 <h1 class="page-head">#${escapeHtml(tag)}</h1>
 <p class="sub">${list.length} shared reference${list.length === 1 ? '' : 's'}.</p>
 <div class="grid">${list.map(shareCard).join('')}</div>`,
@@ -464,14 +484,13 @@ async function build() {
       LAYOUT({
         title: `${share.title} — Trellis shares`,
         description: share.excerpt || share.title,
-        root: '/',
         body: `
 <article class="share">
-  <a class="back" href="/">All shares</a>
+  <a class="back" href="${url('')}">All shares</a>
   <h1>${escapeHtml(share.title)}</h1>
   <div class="meta wide">
     <span class="by">${escapeHtml(share.author)}</span>
-    ${share.tags.map((tag) => `<a class="chip" href="/t/${slugify(tag)}/">#${escapeHtml(tag)}</a>`).join('')}
+    ${share.tags.map((tag) => `<a class="chip" href="${url(`t/${slugify(tag)}/`)}">#${escapeHtml(tag)}</a>`).join('')}
     ${share.published ? `<span class="when">${escapeHtml(share.published.slice(0, 10))}</span>` : ''}
   </div>
   <div class="prose">${share.html}</div>
@@ -500,12 +519,18 @@ async function build() {
   write(
     'sitemap.xml',
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-      [`/`, ...byId.keys()].map((path) => `  <url><loc>${path}/</loc></url>`).join('\n') +
+      [
+        url(''),
+        ...[...byId.keys()].map((id) => url(`s/${id}/`)),
+        ...[...byTag.keys()].map((tag) => url(`t/${slugify(tag)}/`)),
+      ]
+        .map((location) => `  <url><loc>${location}</loc></url>`)
+        .join('\n') +
       `\n</urlset>\n`
   );
 
   console.log(
-    `Built ${byId.size} shares, ${byTag.size} tags from ${mode}${mode === 'fixtures' ? ' (set GITHUB_TOKEN for live data)' : ''}.`
+    `Built ${byId.size} shares, ${byTag.size} tags from ${mode}${mode === 'fixtures' ? ' (fixtures — run with --live for real data)' : ''}.`
   );
 }
 
