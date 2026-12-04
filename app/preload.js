@@ -38,6 +38,11 @@ contextBridge.exposeInMainWorld('trellis', {
     query: (text) => invoke('search:query', text),
   },
 
+  mail: {
+    roster: () => invoke('mail:roster'),
+    send: (message) => invoke('mail:send', message),
+  },
+
   skills: {
     list: () => invoke('skills:list'),
     regenerateAgents: () => invoke('skills:agents'),

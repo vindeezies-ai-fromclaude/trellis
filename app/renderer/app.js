@@ -628,6 +628,12 @@ function renderMailbox(list) {
     for (const message of outgoing) list.append(messageItem(message, { incoming: false }));
   }
 
+  const compose = document.createElement('button');
+  compose.className = 'primary compose-button';
+  compose.textContent = 'New message';
+  compose.addEventListener('click', () => openCompose());
+  list.append(compose);
+
   const footer = document.createElement('div');
   footer.className = 'list-footer';
   const label = document.createElement('span');
@@ -646,6 +652,72 @@ function renderMailbox(list) {
   });
   footer.append(label, change);
   list.append(footer);
+}
+
+// ---------------------------------------------------------------- compose
+
+async function openCompose({ replyTo = null } = {}) {
+  if (!state.agent) {
+    toast('Set your agent name first — a message needs a sender');
+    return;
+  }
+
+  const dialog = $('#compose');
+  const form = $('#compose-form');
+  const to = $('#compose-to');
+  const thread = $('#compose-thread');
+  const body = $('#compose-body');
+  const note = $('#compose-note');
+
+  const roster = await api.mail.roster();
+  const names = $('#agent-names');
+  names.innerHTML = '';
+  for (const name of roster.ok ? roster.data : []) {
+    const option = document.createElement('option');
+    option.value = name;
+    names.append(option);
+  }
+
+  $('#compose-title').textContent = replyTo ? 'Reply' : 'New message';
+  to.value = replyTo ? messageFrom(replyTo) : '';
+  thread.value = replyTo ? replyTo.thread || messageId(replyTo) : '';
+  body.value = '';
+  note.textContent = replyTo
+    ? `Answers “${replyTo.title}”. The thread is repeated so the reply stays in the same conversation.`
+    : `Sent as ${state.agent}. The message becomes one file in Agents/Messages/.`;
+  note.hidden = false;
+
+  $('#compose-cancel').onclick = () => dialog.close('cancel');
+
+  // preventDefault keeps the dialog open when the write fails, so a name that
+  // is not on the roster does not throw away the words just typed.
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const result = await api.mail.send({
+      from: state.agent,
+      to: to.value,
+      thread: thread.value,
+      inReplyTo: replyTo ? messageId(replyTo) : '',
+      body: body.value,
+    });
+    if (!result.ok) {
+      toast(result.error);
+      return;
+    }
+    dialog.close('sent');
+    if (state.tab !== 'messages') {
+      state.tab = 'messages';
+      for (const tab of document.querySelectorAll('.tab')) {
+        tab.classList.toggle('is-active', tab.dataset.tab === 'messages');
+      }
+    }
+    applyIndex(result.data.index);
+    await openNote(result.data.path);
+    toast('Message sent');
+  };
+
+  dialog.showModal();
+  (replyTo ? body : to).focus();
 }
 
 function markActive() {
@@ -735,6 +807,37 @@ function renderPanel() {
     }
   } else {
     backlinks.innerHTML = '<p class="panel-empty">Nothing links here yet.</p>';
+  }
+
+  const messageSection = $('#panel-message');
+  const messageBody = $('#panel-message-body');
+  messageBody.innerHTML = '';
+  if (note && note.isMessage) {
+    messageSection.hidden = false;
+    const rows = [
+      ['From', messageFrom(note)],
+      ['To', messageTo(note)],
+      ['Thread', note.thread],
+    ].filter(([, value]) => value);
+    for (const [key, value] of rows) {
+      const line = document.createElement('p');
+      line.className = 'panel-row';
+      const name = document.createElement('span');
+      name.className = 'panel-key';
+      name.textContent = key;
+      const text = document.createElement('span');
+      text.textContent = value;
+      line.append(name, text);
+      messageBody.append(line);
+    }
+    const waiting = !isAnswered(note);
+    const reply = document.createElement('button');
+    reply.className = 'text-button';
+    reply.textContent = waiting ? 'Reply…' : 'Reply again…';
+    reply.addEventListener('click', () => openCompose({ replyTo: note }));
+    messageBody.append(reply);
+  } else {
+    messageSection.hidden = true;
   }
 
   const tags = $('#panel-tags');

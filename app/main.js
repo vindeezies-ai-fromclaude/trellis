@@ -331,6 +331,26 @@ function registerIpc() {
     return { path: written, index: vault.toClientIndex(currentIndex) };
   });
 
+  handle('mail:roster', async () => {
+    const root = requireVault();
+    return vault.rosterNames(root);
+  });
+
+  handle('mail:send', async (message) => {
+    const root = requireVault();
+    const payload = message || {};
+    const to = String(payload.to || '').trim().toLowerCase();
+    const known = await vault.rosterNames(root);
+    // A message to a name that is not on the roster waits in a file nobody
+    // opens. Refuse rather than letting an agent invent a recipient.
+    if (known.length && to !== 'all' && !known.includes(to)) {
+      throw new Error(`No agent called “${to}” in Agents/Roster.md — known: ${known.join(', ')}`);
+    }
+    const sent = await vault.sendMessage(root, payload);
+    currentIndex = await vault.buildIndex(root);
+    return { ...sent, index: vault.toClientIndex(currentIndex) };
+  });
+
   handleGit('git:status', async (root) => {
     const status = await git.status(root);
     if (!status.ok) return status;

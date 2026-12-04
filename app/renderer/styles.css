@@ -1147,6 +1147,73 @@ html[data-platform="darwin"] .toolbar {
   background: var(--line);
 }
 
+/* ----------------------------------------------------------------- compose */
+
+.compose-button {
+  display: block;
+  width: calc(100% - 20px);
+  margin: 6px 10px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+.compose-dialog {
+  width: min(520px, 92vw);
+}
+
+.compose-dialog .field {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.compose-dialog .field > span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink-faint);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.compose-dialog input,
+.compose-dialog textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  outline: none;
+  resize: vertical;
+}
+
+.compose-dialog input:focus,
+.compose-dialog textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.panel-row {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+
+.panel-key {
+  min-width: 46px;
+  color: var(--ink-faint);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 /* ---------------------------------------------------------------- narrow UI */
 
 @media (max-width: 1100px) {

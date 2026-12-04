@@ -501,6 +501,127 @@ async function renameNote(root, rel, title) {
   return toPosix(path.relative(root, to));
 }
 
+// ---------------------------------------------------------------- mailbox
+//
+// One message is one file, named for when it was sent, who sent it, who it is
+// for and a salt. A write is therefore a file *creation*, which two agents can
+// do at the same moment without either losing the other's message — a single
+// shared transcript could not, because a filesystem has no atomic append.
+
+const AGENT_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function cleanAgentName(value) {
+  const name = String(value || '').trim().toLowerCase();
+  if (!AGENT_NAME.test(name) || name.length > 40) {
+    throw new Error(
+      `“${String(value || '').trim()}” is not an agent name — use lowercase letters, digits and hyphens`
+    );
+  }
+  return name;
+}
+
+// ISO 8601 with - instead of :, as the mailbox skill describes: a colon shows
+// as / in Finder and confuses a shell.
+function filenameStamp(date) {
+  return date.toISOString().replace(/\.\d{3}Z$/, 'Z').replace(/:/g, '-');
+}
+
+// Our frontmatter reader is deliberately flat, but another editor may parse the
+// same file properly: a value containing : or # unquoted would become a
+// different key. Quote only the values that need it.
+function yamlString(value) {
+  const text = String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!/[:#'"[\]{}]/.test(text)) return text;
+  return `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+async function sendMessage(root, message) {
+  const from = cleanAgentName(message && message.from);
+  const to = cleanAgentName(message && message.to);
+  const body = String((message && message.body) || '').trim();
+  if (!body) throw new Error('A message needs a few words in it');
+
+  const thread = String((message && message.thread) || '').trim();
+  const inReplyTo = String((message && message.inReplyTo) || '').trim();
+  if (inReplyTo && !/^[a-z0-9][a-z0-9-]*$/i.test(inReplyTo)) {
+    throw new Error('That in_reply_to is not a message id');
+  }
+
+  const now = new Date();
+  const directory = resolveInside(root, 'Agents/Messages');
+  await fsp.mkdir(directory, { recursive: true });
+
+  const stamp = filenameStamp(now);
+  const prefix = `${stamp}--${from}--to--${to}--`;
+
+  // A salt, not the timestamp, is what changes when a name is taken, so two
+  // messages from the same agent in the same second stay distinct.
+  let id = '';
+  for (let attempt = 0; attempt < 32 && !id; attempt += 1) {
+    const salt = crypto.randomBytes(2).toString('hex');
+    const candidate = `${prefix}${salt}`;
+    try {
+      await fsp.access(path.join(directory, `${candidate}.md`));
+    } catch {
+      id = candidate;
+    }
+  }
+  if (!id) throw new Error('Could not find a free message name — try again');
+
+  const heading = body.match(/^#[ \t]+(.+)$/m);
+  const firstLine = heading ? heading[1] : body.split(/\r?\n/)[0];
+  const title = yamlString(String(firstLine || '').slice(0, 72) || 'Message');
+
+  const content = [
+    '---',
+    `id: ${id}`,
+    `title: ${title}`,
+    `from: ${from}`,
+    `to: ${to}`,
+    `sent: ${now.toISOString()}`,
+    `thread: ${yamlString(thread)}`,
+    `in_reply_to: ${yamlString(inReplyTo)}`,
+    '---',
+    '',
+    body,
+    '',
+  ].join('\n');
+
+  const rel = `Agents/Messages/${id}.md`;
+  await fsp.writeFile(resolveInside(root, rel), content, 'utf8');
+  return { path: rel, id };
+}
+
+// The roster is the list of agents that exist. A message addressed to a name
+// that is not on it waits forever in a file nobody opens, so the app refuses
+// that rather than letting an agent invent a recipient.
+async function rosterNames(root) {
+  let raw = '';
+  try {
+    raw = await fsp.readFile(resolveInside(root, 'Agents/Roster.md'), 'utf8');
+  } catch {
+    return [];
+  }
+
+  const names = [];
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.trim().startsWith('|')) continue;
+    const cells = line
+      .split('|')
+      .slice(1, -1)
+      .map((cell) => cell.trim());
+    // Only the table of working agents has a status in its last cell; the
+    // retired table has two columns and is therefore skipped.
+    if (cells.length < 3) continue;
+    if (!/^(idle|busy|done)$/i.test(cells[cells.length - 1])) continue;
+    const name = cells[0].replace(/`/g, '').trim().toLowerCase();
+    if (name && !names.includes(name)) names.push(name);
+  }
+  return names;
+}
+
 // ---------------------------------------------------------------- seeding
 
 async function exists(target) {
@@ -572,6 +693,8 @@ module.exports = {
   readNote,
   writeNote,
   renameNote,
+  sendMessage,
+  rosterNames,
   seedVault,
   exportCopy,
   resolveInside,

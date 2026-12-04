@@ -115,6 +115,10 @@
           <h2>Backlinks <span class="count" id="back-count"></span></h2>
           <div id="panel-backlinks" class="panel-body"></div>
         </section>
+        <section class="panel-section" id="panel-message" hidden>
+          <h2>Message</h2>
+          <div class="panel-body" id="panel-message-body"></div>
+        </section>
         <section class="panel-section">
           <h2>Tags</h2>
           <div id="panel-tags" class="panel-body"></div>
@@ -132,6 +136,30 @@
         <div class="dialog-actions">
           <button class="ghost" id="dialog-cancel" type="button">Cancel</button>
           <button class="primary" id="dialog-ok" type="submit" value="ok">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog compose-dialog" id="compose">
+      <form method="dialog" id="compose-form">
+        <h2 id="compose-title">New message</h2>
+        <p class="dialog-message" id="compose-note" hidden></p>
+        <label class="field">
+          <span>To</span>
+          <input id="compose-to" type="text" list="agent-names" autocomplete="off" spellcheck="false" placeholder="reviewer" />
+          <datalist id="agent-names"></datalist>
+        </label>
+        <label class="field">
+          <span>Thread</span>
+          <input id="compose-thread" type="text" autocomplete="off" spellcheck="false" placeholder="v0.2-design" />
+        </label>
+        <label class="field">
+          <span>Message</span>
+          <textarea id="compose-body" rows="6" spellcheck="true" placeholder="One question per message."></textarea>
+        </label>
+        <div class="dialog-actions">
+          <button class="ghost" id="compose-cancel" type="button">Cancel</button>
+          <button class="primary" type="submit">Send</button>
         </div>
       </form>
     </dialog>

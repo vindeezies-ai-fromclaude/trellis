@@ -14,7 +14,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        # The renderer and the main process are the same code everywhere; the
+        # packaging is what differs, so every platform is built on its own runner.
+        os: [macos-latest, ubuntu-latest, windows-latest]
 
     steps:
       - uses: actions/checkout@v4
@@ -26,13 +28,17 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      # bash on every runner: the default shell on Windows is pwsh, where the
+      # loops below are not loops at all.
       - name: Check syntax (main process)
+        shell: bash
         run: |
           for file in app/main.js app/vault.js app/git.js app/preload.js; do
             node --check "$file"
           done
 
       - name: Check syntax (renderer and site)
+        shell: bash
         run: |
           node --check scripts/make-icon.mjs
           node --check site/scripts/build.mjs
@@ -45,7 +51,11 @@ jobs:
             rm "$temp"
           done
 
+      - name: Run the tests
+        run: npm test
+
       - name: Build the share site (fixtures)
+        shell: bash
         run: node site/scripts/build.mjs --fixtures
 
       - name: Package
@@ -64,3 +74,4 @@ jobs:
             dist/*.zip
             dist/*.AppImage
             dist/*.deb
+            dist/*.exe

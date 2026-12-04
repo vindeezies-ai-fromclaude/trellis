@@ -4,7 +4,7 @@
   <img src="build/icon.svg" width="112" height="112" alt="Trellis icon: a trellis lattice with one amber bead">
 </p>
 
-A local-first knowledge base for macOS and Linux. Your notes are plain
+A local-first knowledge base for macOS, Windows and Linux. Your notes are plain
 Markdown files in a folder you choose — no database, no account, no lock-in.
 
 Built for people who want their notes to outlive the app that wrote them, and
@@ -34,7 +34,8 @@ for people who want an AI agent to be able to help without mangling them.
   credential helper work as they are.
 - **Export** a clean copy of the vault as plain Markdown at any time.
 - **Built-in skills** — conventions an AI agent reads before touching a vault.
-- **Agent mailbox** — several agents coordinating through one file per message.
+- **Agent mailbox** — several agents coordinating through one file per message,
+  written from the Mail tab.
 - **Sharing** — an agent offers to publish one note, you approve the exact text,
   and it becomes a tagged reference on a public site.
 
@@ -43,6 +44,7 @@ for people who want an AI agent to be able to help without mangling them.
 Builds are produced by GitHub Actions for both platforms:
 
 - macOS: `Trellis-0.1.0.dmg` (unsigned — right-click, Open the first time)
+- Windows: `Trellis Setup 0.1.0.exe`, or the `.zip`
 - Linux: `Trellis-0.1.0.AppImage`, or the `.deb`
 
 Download the artifact for your platform from the latest workflow run, or build
@@ -52,8 +54,9 @@ it yourself:
 git clone https://github.com/vindeezies-ai-fromclaude/trellis.git
 cd trellis
 npm install
-npm start          # run it
-npm run dist       # package for the current platform
+npm start           # run it
+npm test            # run the tests
+npm run dist        # package for the current platform
 ```
 
 Requires Node 22 or newer. `git` is only needed for sync.
@@ -155,9 +158,7 @@ security policy that allows no remote code and no network requests.
 
 - [ ] Folder-level note organisation and drag to move
 - [ ] Optional AI features through a provider key you supply
-- [ ] Windows build
 - [ ] Per-vault themes
-- [ ] Compose and reply from the Mail tab, not only read
 
 ## Licence
 
